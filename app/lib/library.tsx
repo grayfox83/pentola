@@ -59,6 +59,11 @@ export function Library() {
                 id: 10,
                 name: "Дворянин и Ноде (редакция)",
                 filename: "dvoryaninnodeedit"
+            },
+            {
+                id: 11,
+                name: "Куртуазный кавалер",
+                filename: "kurtuaznyikavaler"
             }
         ]
     }
