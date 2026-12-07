@@ -58,6 +58,41 @@ body {
   opacity: 0.6;
 }
 
+.play-line-text.play-line-spoiler {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  line-height: inherit;
+  cursor: pointer;
+  user-select: none;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  border-radius: 0.2em;
+  background-color: #161616;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='64'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='5' seed='3' stitchTiles='stitch'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.85' intercept='0.02'/%3E%3CfeFuncG type='linear' slope='0.85' intercept='0.02'/%3E%3CfeFuncB type='linear' slope='0.85' intercept='0.02'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='137' height='41'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='turbulence' baseFrequency='1.35' numOctaves='3' seed='19' stitchTiles='stitch'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.55' intercept='0.08'/%3E%3CfeFuncG type='linear' slope='0.55' intercept='0.08'/%3E%3CfeFuncB type='linear' slope='0.55' intercept='0.08'/%3E%3CfeFuncA type='linear' slope='0.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");
+  background-size: 220px 64px, 137px 41px;
+  background-position: 0 0, 17px 5px;
+  background-blend-mode: normal, overlay;
+}
+
+.play-line-text.play-line-spoiler::selection {
+  background: transparent;
+  color: transparent;
+}
+
+.highlight-role .play-line-text.play-line-spoiler {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.play-line-text.play-line-spoiler:hover {
+  background-color: #000;
+}
+
 .roles {
   margin-left: 10px;
   margin-bottom: 10px;

@@ -7,6 +7,7 @@ import type { RoleInterface } from "../interfaces/RoleInterface";
 import { lineRoleIds } from "../lib/lineRoleIds";
 
 const LS_KEY_PREFIX = "pentola:play:selectedRoles:";
+const LS_STUDY_PREFIX = "pentola:play:studyMode:";
 
 function loadRoleSelection(slug: string, validIds: Set<number>): Set<number> {
   if (typeof window === "undefined") return new Set();
@@ -40,6 +41,24 @@ function saveRoleSelection(slug: string, ids: Set<number>) {
   }
 }
 
+function loadStudyMode(slug: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(LS_STUDY_PREFIX + slug) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveStudyMode(slug: string, on: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LS_STUDY_PREFIX + slug, on ? "1" : "0");
+  } catch {
+    /* quota / private mode */
+  }
+}
+
 function lineRoleLabel(ids: number[], roles: Record<number, string>): string {
   return ids.map((id) => roles[id] ?? "—").join(" / ");
 }
@@ -65,11 +84,19 @@ export function Play({
     if (!playSlug) return new Set();
     return loadRoleSelection(playSlug, validRoleIds);
   });
+  const [studyMode, setStudyMode] = useState(() =>
+    playSlug ? loadStudyMode(playSlug) : false,
+  );
 
   useEffect(() => {
     if (!playSlug) return;
     saveRoleSelection(playSlug, selectedRoleIds);
   }, [playSlug, selectedRoleIds]);
+
+  useEffect(() => {
+    if (!playSlug) return;
+    saveStudyMode(playSlug, studyMode);
+  }, [playSlug, studyMode]);
 
   const toggleRoleSelection = useCallback((roleId: number) => {
     setSelectedRoleIds((prev) => {
@@ -126,6 +153,18 @@ export function Play({
         >
           [X]
         </div>
+        <label
+          className="role inline-flex cursor-pointer items-center gap-1 hover:opacity-75"
+          title="Скрывает текст выбранных ролей. Клик по реплике показывает её."
+        >
+          <input
+            type="checkbox"
+            className="accent-green-800"
+            checked={studyMode}
+            onChange={(e) => setStudyMode(e.target.checked)}
+          />
+          Учить
+        </label>
       </div>
       <div className={"flex flex-col justify-center"}>
         {play.lines?.map((line, index) => {
@@ -137,6 +176,7 @@ export function Play({
               roleLabel={lineRoleLabel(ids, roles)}
               line={line.line}
               highlighted={lineHighlighted(ids)}
+              spoiler={studyMode && lineHighlighted(ids)}
             />
           );
         })}
