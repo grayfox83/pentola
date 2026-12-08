@@ -25,7 +25,6 @@ function PlayLoadedView({
   usePlayScrollPersistence(slug);
   return (
     <div className="m-1 flex flex-col">
-      <BackNavLink className="ml-3 mt-3" />
       <Play key={slug} play={data} playSlug={slug} />
     </div>
   );
