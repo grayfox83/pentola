@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BackNavLink } from "./BackNavLink";
 import { Line } from "./line";
 import type { LineInterface } from "../interfaces/LineInterface";
 import type { RoleInterface } from "../interfaces/RoleInterface";
@@ -125,6 +126,42 @@ export function Play({
 
   return (
     <div className={"flex w-9/10 flex-col justify-center"}>
+      <div className="mb-1 ml-3 mr-3 mt-3 flex items-center justify-between gap-3">
+        <BackNavLink />
+        <label
+          className="inline-flex cursor-pointer items-center gap-2 hover:opacity-75"
+          title="Скрывает текст выбранных ролей. Клик по реплике показывает её."
+        >
+          <span className="relative inline-flex h-[26px] w-[26px] shrink-0">
+            <input
+              type="checkbox"
+              className={
+                "h-[26px] w-[26px] cursor-pointer appearance-none rounded-md border shadow-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 " +
+                (studyMode
+                  ? "border-green-800 bg-green-800 hover:bg-green-900"
+                  : "border-white/25 bg-black/35 hover:bg-black/50")
+              }
+              checked={studyMode}
+              onChange={(e) => setStudyMode(e.target.checked)}
+            />
+            {studyMode ? (
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden
+                className="pointer-events-none absolute inset-0 m-auto h-5 w-5 text-white"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 13l5 5L20 7" />
+              </svg>
+            ) : null}
+          </span>
+          Учить
+        </label>
+      </div>
       <h1 className={"mb-3 mt-3 flex justify-center p-3 text-2xl"}>
         {play.title}:
       </h1>
@@ -153,18 +190,6 @@ export function Play({
         >
           [X]
         </div>
-        <label
-          className="role inline-flex cursor-pointer items-center gap-1 hover:opacity-75"
-          title="Скрывает текст выбранных ролей. Клик по реплике показывает её."
-        >
-          <input
-            type="checkbox"
-            className="accent-green-800"
-            checked={studyMode}
-            onChange={(e) => setStudyMode(e.target.checked)}
-          />
-          Учить
-        </label>
       </div>
       <div className={"flex flex-col justify-center"}>
         {play.lines?.map((line, index) => {
