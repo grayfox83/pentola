@@ -64,6 +64,11 @@ export function Library() {
                 id: 11,
                 name: "Куртуазный кавалер",
                 filename: "kurtuaznyikavaler"
+            },
+            {
+                id: 12,
+                name: "Доблестный и славный рыцарь",
+                filename: "doblestnyrytsar"
             }
         ]
     }
