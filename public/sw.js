@@ -1,5 +1,8 @@
-/* Кэш оболочки сайта и пьес. После одного визита с сетью страницы открываются офлайн. */
+/* Кэш оболочки и пьес.
+ * Текст пьесы при сети берётся свежим; кэш — если сети нет или она не успела ответить.
+ * Оболочка открывается из кэша сразу, а новая версия сохраняется вместе со своими файлами. */
 const CACHE = "pentola-offline-v1";
+const FRESH_WAIT_MS = 1500;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -12,6 +15,9 @@ self.addEventListener("activate", (event) => {
       await Promise.all(
         keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
       );
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload.enable();
+      }
       await self.clients.claim();
     })(),
   );
@@ -50,28 +56,134 @@ async function cacheFirst(request) {
   return fresh;
 }
 
-async function networkFirst(request) {
-  const cache = await caches.open(CACHE);
-  const key = cacheKey(request);
+async function put(cache, key, response) {
   try {
-    const fresh = await fetch(request.url, {
-      cache: "reload",
-      credentials: "same-origin",
-      redirect: "follow",
-    });
-    if (fresh.ok) {
+    await cache.put(key, response);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Новая оболочка не подменяет старую, пока её скрипты и стили не лежат в кэше. */
+async function warmHtmlAssets(cache, html, baseUrl) {
+  const assets = [];
+  for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const raw = match[1];
+    if (!raw || raw.startsWith("data:")) continue;
+    const asset = new URL(raw, baseUrl);
+    if (asset.origin !== self.location.origin) continue;
+    if (!asset.pathname.includes("/_next/")) continue;
+    assets.push(asset.href);
+  }
+
+  const results = await Promise.all(
+    assets.map(async (assetUrl) => {
+      if (await cache.match(assetUrl)) return true;
       try {
-        await cache.put(key, fresh.clone());
+        const response = await fetch(assetUrl);
+        if (!response.ok) return false;
+        const type = response.headers.get("content-type") || "";
+        if (type.includes("text/css") || assetUrl.endsWith(".css")) {
+          const css = await response.clone().text();
+          const stored = await put(cache, assetUrl, response);
+          const fonts = [];
+          for (const match of css.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)) {
+            const raw = match[2];
+            if (!raw || raw.startsWith("data:")) continue;
+            fonts.push(new URL(raw, assetUrl).href);
+          }
+          const fontResults = await Promise.all(
+            fonts.map(async (fontUrl) => {
+              if (await cache.match(fontUrl)) return true;
+              try {
+                const font = await fetch(fontUrl);
+                return font.ok && (await put(cache, fontUrl, font));
+              } catch {
+                return false;
+              }
+            }),
+          );
+          return stored && fontResults.every(Boolean);
+        }
+        return put(cache, assetUrl, response);
       } catch {
-        /* см. cacheFirst */
+        return false;
+      }
+    }),
+  );
+  return results.every(Boolean);
+}
+
+/** Сеть без HTTP-кэша. Ответ пишется в Cache Storage. */
+function revalidate(request, preloadPromise) {
+  return (async () => {
+    let fresh = null;
+    try {
+      if (preloadPromise) fresh = await preloadPromise;
+    } catch {
+      fresh = null;
+    }
+    if (!fresh) {
+      try {
+        fresh = await fetch(request.url, {
+          cache: "reload",
+          credentials: "same-origin",
+          redirect: "follow",
+        });
+      } catch {
+        return null;
       }
     }
+    if (!fresh) return null;
+    if (!fresh.ok) return fresh;
+
+    const cache = await caches.open(CACHE);
+    const type = fresh.headers.get("content-type") || "";
+    const html =
+      request.mode === "navigate" || type.includes("text/html")
+        ? await fresh.clone().text()
+        : "";
+    if (html) {
+      const ready = await warmHtmlAssets(cache, html, fresh.url || request.url);
+      if (!ready) return fresh;
+    }
+    await put(cache, cacheKey(request), fresh.clone());
     return fresh;
-  } catch (error) {
+  })();
+}
+
+function offlineBody() {
+  return new Response("Нет сети и нет сохранённой копии.", {
+    status: 503,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
+/** Пьеса при сети ждёт свежий файл. Оболочка сразу берётся из кэша. */
+function freshOrCached(request, pending) {
+  return (async () => {
+    const cache = await caches.open(CACHE);
+    const key = cacheKey(request);
     const hit = (await cache.match(key)) || (await cache.match(request));
-    if (hit) return hit;
-    throw error;
-  }
+    const url = new URL(request.url);
+    const wantFresh = isPlayJson(url) && self.navigator.onLine;
+
+    if (hit && !wantFresh) return hit;
+
+    if (hit && wantFresh) {
+      const raced = await Promise.race([
+        pending,
+        new Promise((resolve) => setTimeout(() => resolve(null), FRESH_WAIT_MS)),
+      ]);
+      if (raced) return raced;
+      return hit;
+    }
+
+    const fresh = await pending;
+    if (fresh) return fresh;
+    return offlineBody();
+  })();
 }
 
 self.addEventListener("fetch", (event) => {
@@ -87,7 +199,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(networkFirst(request));
+  const pending = revalidate(
+    request,
+    request.mode === "navigate" ? event.preloadResponse : null,
+  );
+  event.waitUntil(pending.then(() => {}));
+  event.respondWith(freshOrCached(request, pending));
 });
 
 function isSameOriginHttp(url) {
