@@ -5,6 +5,8 @@ import { BackNavLink } from "./BackNavLink";
 import { Line } from "./line";
 import type { LineInterface } from "../interfaces/LineInterface";
 import type { RoleInterface } from "../interfaces/RoleInterface";
+import type { SceneInterface } from "../interfaces/SceneInterface";
+import { isScene, type PlayEntry } from "../lib/isScene";
 import { lineRoleIds } from "../lib/lineRoleIds";
 
 const LS_KEY_PREFIX = "pentola:play:selectedRoles:";
@@ -64,6 +66,21 @@ function lineRoleLabel(ids: number[], roles: Record<number, string>): string {
   return ids.map((id) => roles[id] ?? "—").join(" / ");
 }
 
+function groupEntries(entries: PlayEntry[]) {
+  const groups: { scene: SceneInterface | null; lines: LineInterface[] }[] = [];
+  for (const entry of entries) {
+    if (isScene(entry)) {
+      groups.push({ scene: entry, lines: [] });
+      continue;
+    }
+    if (groups.length === 0) {
+      groups.push({ scene: null, lines: [] });
+    }
+    groups[groups.length - 1].lines.push(entry);
+  }
+  return groups;
+}
+
 export function Play({
   play,
   playSlug,
@@ -71,7 +88,7 @@ export function Play({
   play: {
     title: string;
     roles: RoleInterface[];
-    lines: LineInterface[];
+    lines: PlayEntry[];
   };
   /** Slug из URL (`?name=…`); без него выбор в localStorage не сохраняется. */
   playSlug?: string;
@@ -192,19 +209,40 @@ export function Play({
         </div>
       </div>
       <div className={"flex flex-col justify-center"}>
-        {play.lines?.map((line, index) => {
-          const ids = lineRoleIds(line);
-          return (
-            <Line
-              key={"line_" + index}
-              roleIds={ids}
-              roleLabel={lineRoleLabel(ids, roles)}
-              line={line.line}
-              highlighted={lineHighlighted(ids)}
-              spoiler={studyMode && lineHighlighted(ids)}
-            />
-          );
-        })}
+        {groupEntries(play.lines ?? []).map((group, groupIndex) => (
+          <section className="play-scene" key={"scene_" + groupIndex}>
+            {group.scene ? (
+              <header className="play-scene-head">
+                <div className="play-scene-index">
+                  Сцена {group.scene.scene.n}
+                </div>
+                {group.scene.scene.title ? (
+                  <div className="play-scene-title">{group.scene.scene.title}</div>
+                ) : null}
+              </header>
+            ) : null}
+            {group.scene?.action?.map((text, actionIndex) => (
+              <div className="play-scene-action" key={"act_" + actionIndex}>
+                {text}
+              </div>
+            ))}
+            <div className="play-scene-lines flex flex-col">
+              {group.lines.map((line, index) => {
+                const ids = lineRoleIds(line);
+                return (
+                  <Line
+                    key={"line_" + groupIndex + "_" + index}
+                    roleIds={ids}
+                    roleLabel={lineRoleLabel(ids, roles)}
+                    line={line.line}
+                    highlighted={lineHighlighted(ids)}
+                    spoiler={studyMode && lineHighlighted(ids)}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

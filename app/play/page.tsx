@@ -5,14 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, Suspense } from "react";
 import { BackNavLink } from "../ui/BackNavLink";
 import { parsePlaySlug } from "../lib/parsePlaySlug";
-import type { LineInterface } from "../interfaces/LineInterface";
 import type { RoleInterface } from "../interfaces/RoleInterface";
+import type { PlayEntry } from "../lib/isScene";
 import { usePlayScrollPersistence } from "./usePlayScrollPersistence";
 
 type PlayDocument = {
   title: string;
   roles: RoleInterface[];
-  lines: LineInterface[];
+  lines: PlayEntry[];
 };
 
 function PlayLoadedView({

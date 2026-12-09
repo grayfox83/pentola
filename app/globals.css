@@ -19,6 +19,47 @@ body {
   }
 }
 
+.play-scene + .play-scene {
+  margin-top: 1.75rem;
+}
+
+.play-scene-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 0.75rem 0.55rem;
+  padding: 0.72rem 0.75rem 0.62rem;
+  text-align: center;
+  border-top: 2px solid #2a2a2a;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.045);
+}
+
+.play-scene-index {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  opacity: 0.55;
+}
+
+.play-scene-title {
+  margin-top: 0.12rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.play-scene-action {
+  margin: 0.15rem 1rem 0.35rem;
+  padding: 0 0.35rem;
+  text-align: center;
+  font-style: italic;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  opacity: 0.6;
+}
+
 .play-line:nth-child(even) {
   background-color: #D6D6D6;
 }
@@ -35,6 +76,12 @@ body {
   :root {
     --background: #171717;
     --foreground: #DEDEDE;
+  }
+
+  .play-scene-head {
+    border-top-color: #dedede;
+    border-bottom-color: #444;
+    background: rgba(255, 255, 255, 0.05);
   }
 
   .play-line:nth-child(even) {
