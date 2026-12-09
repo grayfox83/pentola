@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { OfflineCache } from "./ui/OfflineCache";
 import { ScrollToTopButton } from "./ui/ScrollToTopButton";
 
 const geistSans = localFont({
@@ -29,6 +30,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-row justify-center min-h-screen items-center`}>
         {children}
         <ScrollToTopButton />
+        <OfflineCache />
       </body>
     </html>
   );
