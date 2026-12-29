@@ -43,6 +43,19 @@ function copyVoiceRuntime() {
 copyVoiceRuntime();
 
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+const nextConfig = {
+  output: "export",
+  webpack: (config) => {
+    // onnxruntime-web's ESM bundle points at itself with new URL(..., import.meta.url).
+    // Next rewrites that into static/media/*.mjs and then minifies the copy as a script.
+    config.module.rules.push({
+      test: /[\\/]onnxruntime-web[\\/]dist[\\/].+\.mjs$/,
+      parser: {
+        url: false,
+      },
+    });
+    return config;
+  },
+};
 
 export default nextConfig;
