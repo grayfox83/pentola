@@ -144,6 +144,7 @@ export function usePlayRehearsal({
 
   const stop = useCallback(() => {
     halt("idle", null);
+    setSpoilerEpoch((n) => n + 1);
   }, [halt]);
 
   const runFrom = useCallback(
