@@ -34,3 +34,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/libretto
+/scripts
+
+# Piper: модель не кладём в git, WASM копируется из node_modules при сборке
+/public/voices/*.onnx
+/public/piper/
+/public/ort/

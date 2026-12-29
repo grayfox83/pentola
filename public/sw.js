@@ -31,6 +31,11 @@ function isHashedStatic(url) {
   return url.pathname.includes("/_next/static/");
 }
 
+/** Модель и WASM голоса: после первой загрузки отдаём из кэша, без повторной сети. */
+function isVoiceAsset(url) {
+  return /\/(?:voices|piper|ort)\//.test(url.pathname);
+}
+
 /** Ключ без ?t= и без query у навигации: одна копия на пьесу и на страницу. */
 function cacheKey(request) {
   const url = new URL(request.url);
@@ -194,7 +199,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (isHashedStatic(url)) {
+  if (isHashedStatic(url) || isVoiceAsset(url)) {
     event.respondWith(cacheFirst(request));
     return;
   }

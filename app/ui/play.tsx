@@ -8,6 +8,8 @@ import type { RoleInterface } from "../interfaces/RoleInterface";
 import type { SceneInterface } from "../interfaces/SceneInterface";
 import { isScene, type PlayEntry } from "../lib/isScene";
 import { lineRoleIds } from "../lib/lineRoleIds";
+import { rehearsalLineId, rehearsalSceneId } from "../lib/buildRehearsalCues";
+import { usePlayRehearsal } from "./usePlayRehearsal";
 
 const LS_KEY_PREFIX = "pentola:play:selectedRoles:";
 const LS_STUDY_PREFIX = "pentola:play:studyMode:";
@@ -116,6 +118,14 @@ export function Play({
     saveStudyMode(playSlug, studyMode);
   }, [playSlug, studyMode]);
 
+  const rehearsal = usePlayRehearsal({
+    entries: play.lines ?? [],
+    roles: play.roles ?? [],
+    selectedRoleIds,
+    studyMode,
+    setStudyMode,
+  });
+
   const toggleRoleSelection = useCallback((roleId: number) => {
     setSelectedRoleIds((prev) => {
       const next = new Set(prev);
@@ -145,40 +155,75 @@ export function Play({
     <div className={"flex w-9/10 flex-col justify-center"}>
       <div className="mb-1 ml-3 mr-3 mt-3 flex items-center justify-between gap-3">
         <BackNavLink />
-        <label
-          className="inline-flex cursor-pointer items-center gap-2 hover:opacity-75"
-          title="Скрывает текст выбранных ролей. Клик по реплике показывает её."
-        >
-          <span className="relative inline-flex h-[26px] w-[26px] shrink-0">
-            <input
-              type="checkbox"
-              className={
-                "h-[26px] w-[26px] cursor-pointer appearance-none rounded-md border shadow-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 " +
-                (studyMode
-                  ? "border-green-800 bg-green-800 hover:bg-green-900"
-                  : "border-white/25 bg-black/35 hover:bg-black/50")
-              }
-              checked={studyMode}
-              onChange={(e) => setStudyMode(e.target.checked)}
-            />
-            {studyMode ? (
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden
-                className="pointer-events-none absolute inset-0 m-auto h-5 w-5 text-white"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M5 13l5 5L20 7" />
-              </svg>
-            ) : null}
-          </span>
-          Учить
-        </label>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="rounded-md border border-white/25 bg-black/35 px-2.5 py-1 text-sm shadow-md transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            onClick={rehearsal.active ? rehearsal.stop : rehearsal.start}
+          >
+            {rehearsal.active ? "Стоп" : "Репетиция"}
+          </button>
+          {rehearsal.canPause ? (
+            <button
+              type="button"
+              className="rounded-md border border-white/25 bg-black/35 px-2.5 py-1 text-sm shadow-md transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              onClick={rehearsal.togglePause}
+            >
+              {rehearsal.phase === "paused" ? "Продолжить" : "Пауза"}
+            </button>
+          ) : null}
+          <label
+            className="inline-flex cursor-pointer items-center gap-2 hover:opacity-75"
+            title="Скрывает текст выбранных ролей. Клик по реплике показывает её."
+          >
+            <span className="relative inline-flex h-[26px] w-[26px] shrink-0">
+              <input
+                type="checkbox"
+                className={
+                  "h-[26px] w-[26px] cursor-pointer appearance-none rounded-md border shadow-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 " +
+                  (studyMode
+                    ? "border-green-800 bg-green-800 hover:bg-green-900"
+                    : "border-white/25 bg-black/35 hover:bg-black/50")
+                }
+                checked={studyMode}
+                onChange={(e) => {
+                  if (rehearsal.active && !e.target.checked) return;
+                  setStudyMode(e.target.checked);
+                }}
+              />
+              {studyMode ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 m-auto h-5 w-5 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 13l5 5L20 7" />
+                </svg>
+              ) : null}
+            </span>
+            Учить
+          </label>
+        </div>
       </div>
+      {rehearsal.voiceHint ? (
+        <p
+          className="play-rehearsal-status mx-3 mb-1 text-sm"
+          data-voice-hint="1"
+          aria-live="polite"
+        >
+          {rehearsal.voiceHint}
+        </p>
+      ) : null}
+      {rehearsal.message ? (
+        <p className="play-rehearsal-status mx-3 mb-1 text-sm" aria-live="polite">
+          {rehearsal.message}
+        </p>
+      ) : null}
       <h1 className={"mb-3 mt-3 flex justify-center p-3 text-2xl"}>
         {play.title}:
       </h1>
@@ -212,7 +257,24 @@ export function Play({
         {groupEntries(play.lines ?? []).map((group, groupIndex) => (
           <section className="play-scene" key={"scene_" + groupIndex}>
             {group.scene ? (
-              <header className="play-scene-head">
+              <header
+                id={rehearsalSceneId(groupIndex)}
+                className={
+                  "play-scene-head" +
+                  (rehearsal.focus?.kind === "scene" &&
+                  rehearsal.focus.groupIndex === groupIndex
+                    ? " play-scene-rehearsal"
+                    : "") +
+                  (rehearsal.canSeekToScene(groupIndex)
+                    ? " play-scene-rehearsal-seek"
+                    : "")
+                }
+                onClick={
+                  rehearsal.canSeekToScene(groupIndex)
+                    ? () => rehearsal.activateScene(groupIndex)
+                    : undefined
+                }
+              >
                 <div className="play-scene-index">
                   Сцена {group.scene.scene.n}
                 </div>
@@ -232,11 +294,34 @@ export function Play({
                 return (
                   <Line
                     key={"line_" + groupIndex + "_" + index}
+                    id={rehearsalLineId(groupIndex, index)}
                     roleIds={ids}
                     roleLabel={lineRoleLabel(ids, roles)}
                     line={line.line}
                     highlighted={lineHighlighted(ids)}
                     spoiler={studyMode && lineHighlighted(ids)}
+                    spoilerEpoch={rehearsal.spoilerEpoch}
+                    rehearsalCurrent={
+                      rehearsal.focus?.kind === "line" &&
+                      rehearsal.focus.groupIndex === groupIndex &&
+                      rehearsal.focus.lineIndex === index
+                    }
+                    rehearsalWaiting={
+                      rehearsal.phase === "waiting" &&
+                      rehearsal.focus?.kind === "line" &&
+                      rehearsal.focus.groupIndex === groupIndex &&
+                      rehearsal.focus.lineIndex === index
+                    }
+                    rehearsalSeekable={rehearsal.canSeekToLine(
+                      groupIndex,
+                      index,
+                    )}
+                    onSpoilerReveal={() =>
+                      rehearsal.continueAfterActor(groupIndex, index)
+                    }
+                    onRehearsalActivate={() =>
+                      rehearsal.activateLine(groupIndex, index)
+                    }
                   />
                 );
               })}
@@ -244,6 +329,15 @@ export function Play({
           </section>
         ))}
       </div>
+      {rehearsal.canPause ? (
+        <button
+          type="button"
+          className="play-rehearsal-pause-fab"
+          onClick={rehearsal.togglePause}
+        >
+          {rehearsal.phase === "paused" ? "Продолжить" : "Пауза"}
+        </button>
+      ) : null}
     </div>
   );
 }
