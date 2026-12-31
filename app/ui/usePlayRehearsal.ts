@@ -182,29 +182,35 @@ export function usePlayRehearsal({
         const fragments = cue.type === "scene" ? [cue.text] : cue.fragments;
         const cueVoiceId = cue.voiceId;
         const fromFragment = i === startIndex ? startFragment : 0;
-        for (let f = fromFragment; f < fragments.length; f += 1) {
+        // Реплика из нескольких строк уходит в синтез целиком: пофрагментное
+        // чтение давало паузу около секунды между строками.
+        const spoken = fragments
+          .slice(fromFragment)
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .join(" ");
+        if (!spoken) continue;
+        if (token !== runTokenRef.current) return;
+        fragmentIndexRef.current = fromFragment;
+        if (usingPiperRef.current) {
+          if (getPiperVoiceId() !== cueVoiceId) {
+            cancelPiperSpeech();
+          }
+          const ok = await ensurePiperVoice(cueVoiceId);
           if (token !== runTokenRef.current) return;
-          fragmentIndexRef.current = f;
+          usingPiperRef.current = ok && isPiperReady();
+          piperReadyRef.current = usingPiperRef.current;
           if (usingPiperRef.current) {
-            if (getPiperVoiceId() !== cueVoiceId) {
-              cancelPiperSpeech();
-            }
-            const ok = await ensurePiperVoice(cueVoiceId);
-            if (token !== runTokenRef.current) return;
-            usingPiperRef.current = ok && isPiperReady();
-            piperReadyRef.current = usingPiperRef.current;
-            if (usingPiperRef.current) {
-              setVoiceHint(piperReadyHint(cueVoiceId));
-            }
+            setVoiceHint(piperReadyHint(cueVoiceId));
           }
-          const result = await speakRu(fragments[f], voice);
-          if (token !== runTokenRef.current) return;
-          if (result === "canceled") {
-            halt("idle", null);
-            return;
-          }
-          fragmentIndexRef.current = f + 1;
         }
+        const result = await speakRu(spoken, voice);
+        if (token !== runTokenRef.current) return;
+        if (result === "canceled") {
+          halt("idle", null);
+          return;
+        }
+        fragmentIndexRef.current = fragments.length;
       }
 
       if (token !== runTokenRef.current) return;
